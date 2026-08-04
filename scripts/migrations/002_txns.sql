@@ -1,4 +1,3 @@
--- +migrate Up
 CREATE TABLE eth_txs (
     id bigserial,
     block_num bigint,
@@ -12,6 +11,6 @@ CREATE TABLE eth_txs (
 CREATE INDEX eth_txs_block_num_tx_id_from_addr_index
     ON eth_txs (block_num, tx_id, from_addr);
 
+---- create above / drop below ----
 
--- +migrate Down
 DROP TABLE eth_txs;

@@ -14,10 +14,8 @@ func (c *Client) ParseBlocks(in <-chan *types.Block) <-chan Block {
 			}
 
 			for _, tx := range block.Transactions() {
-				// get only eth transaction
-				// skip ERC-20 token transaction
 				if tx.Value().Int64() > 0 {
-					msg, err := tx.AsMessage(c.EIPSigner)
+					from, err := types.Sender(c.EIPSigner, tx)
 					if err != nil {
 						c.errCh <- err
 						continue
@@ -26,7 +24,7 @@ func (c *Client) ParseBlocks(in <-chan *types.Block) <-chan Block {
 					ethBlock.Txs = append(ethBlock.Txs, Tx{
 						BlockNum: block.Number().Int64(),
 						ID:       tx.Hash().String(),
-						From:     msg.From().String(),
+						From:     from.String(),
 						To:       tx.To().String(),
 						Value:    tx.Value(),
 					})

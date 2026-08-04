@@ -1,4 +1,3 @@
--- +migrate Up
 CREATE TABLE eth_blocks (
     id bigserial,
     block_num bigint,
@@ -6,6 +5,6 @@ CREATE TABLE eth_blocks (
     PRIMARY KEY (block_num)
 );
 
+---- create above / drop below ----
 
--- +migrate Down
 DROP TABLE eth_blocks;
