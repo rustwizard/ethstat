@@ -37,7 +37,7 @@ func WithETHBlockRepository(ethBlockRepo repository.EthBlocks) Option {
 }
 
 func (e *ETHStat) Run(ctx context.Context) <-chan error {
-	return e.saveToDB(ctx, e.ethCl.ParseBlocks(e.ethCl.FetchBlocks()))
+	return e.saveToDB(ctx, e.ethCl.ParseBlocks(e.ethCl.FetchBlocks(ctx)))
 }
 
 func (e *ETHStat) saveToDB(ctx context.Context, in <-chan eth.Block) <-chan error {

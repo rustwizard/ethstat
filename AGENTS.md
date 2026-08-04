@@ -87,6 +87,17 @@ Single-module repo (`github.com/rustwizard/ethstat`, Go 1.26).
 
 Tests live in `*_test/` subdirectories (e.g. `internal/eth/eth_test/`) using `package *_test` naming.
 
+Tests use `testcontainers-go` for Postgres and `ethclient/simulated` for the ETH chain — no external services needed, only Docker.
+
+## CI
+
+```bash
+# GitHub Actions: .github/workflows/ci.yml
+# - lint (golangci-lint)
+# - build (go build ./...)
+# - test  (go test -v -race -shuffle=on ./...)
+```
+
 ## Docker
 
 ```bash
