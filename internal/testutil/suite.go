@@ -39,7 +39,7 @@ func SetupPostgres(t *testing.T) *pgxpool.Pool {
 		}
 	})
 
-	connStr, err := container.ConnectionString(ctx, "sslmode=disable", "pool_max_conns=10")
+	connStr, err := container.ConnectionString(ctx, "sslmode=disable")
 	if err != nil {
 		t.Fatalf("get connection string: %v", err)
 	}
@@ -48,6 +48,7 @@ func SetupPostgres(t *testing.T) *pgxpool.Pool {
 	if err != nil {
 		t.Fatalf("parse pool config: %v", err)
 	}
+	poolCfg.MaxConns = 10
 	poolCfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
 		return conn.Ping(ctx)
 	}
