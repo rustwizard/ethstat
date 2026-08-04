@@ -2,10 +2,10 @@ package repository
 
 import (
 	"context"
+	"fmt"
 
-	"github.com/jackc/pgx/v4"
-	"github.com/pkg/errors"
-	"github.com/rustwizard/cleargo/db/pg"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type EthBlockItem struct {
@@ -22,18 +22,18 @@ type TxItem struct {
 }
 
 type EthBlocks struct {
-	db *pg.DB
+	db *pgxpool.Pool
 }
 
-func NewETHBlocks(db *pg.DB) EthBlocks {
+func NewETHBlocks(db *pgxpool.Pool) EthBlocks {
 	return EthBlocks{db: db}
 }
 
 func (r EthBlocks) Put(ctx context.Context, item EthBlockItem) error {
-	_, err := r.db.Pool.Exec(ctx, `INSERT INTO eth_blocks(block_num, txs) VALUES($1, $2)`,
+	_, err := r.db.Exec(ctx, `INSERT INTO eth_blocks(block_num, txs) VALUES($1, $2)`,
 		item.BlockNum, item.Txs)
 	if err != nil {
-		return errors.Wrap(err, "repository: eth blocks: put item")
+		return fmt.Errorf("repository: eth blocks: put item: %w", err)
 	}
 	return nil
 }
@@ -41,13 +41,15 @@ func (r EthBlocks) Put(ctx context.Context, item EthBlockItem) error {
 func (r EthBlocks) PutTxs(ctx context.Context, txs []TxItem) error {
 	batch := &pgx.Batch{}
 	for _, tx := range txs {
-		batch.Queue(`INSERT INTO eth_txs(block_num, tx_id, from_addr, to_addr, value) 
-							VALUES($1, $2, $3, $4, $5)`, tx.BlockNum, tx.ID, tx.From, tx.To, tx.Value)
+		batch.Queue(
+			`INSERT INTO eth_txs(block_num, tx_id, from_addr, to_addr, value) VALUES($1, $2, $3, $4, $5)`,
+			tx.BlockNum, tx.ID, tx.From, tx.To, tx.Value,
+		)
 	}
 
-	br := r.db.Pool.SendBatch(ctx, batch)
+	br := r.db.SendBatch(ctx, batch)
 	if _, err := br.Exec(); err != nil {
-		return errors.Wrap(err, "repository: eth blocks: put txs")
+		return fmt.Errorf("repository: eth blocks: put txs: %w", err)
 	}
 
 	return nil

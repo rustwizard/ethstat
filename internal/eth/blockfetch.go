@@ -2,11 +2,11 @@ package eth
 
 import (
 	"context"
+	"fmt"
 	"math/big"
 	"time"
 
 	"github.com/ethereum/go-ethereum/core/types"
-	"github.com/pkg/errors"
 	"github.com/rs/zerolog/log"
 )
 
@@ -50,7 +50,7 @@ func (c *Client) BlockByNumber(blockNum *big.Int) (*types.Block, error) {
 
 	block, err := c.cl.BlockByNumber(ctx, blockNum)
 	if err != nil {
-		return block, errors.Wrap(err, "fetch block: get block by number")
+		return block, fmt.Errorf("fetch block: get block by number: %w", err)
 	}
 
 	return block, nil
@@ -61,7 +61,7 @@ func (c *Client) HeaderBlockNum() (*big.Int, error) {
 	defer cancel()
 	header, err := c.cl.HeaderByNumber(ctx, nil)
 	if err != nil {
-		return nil, errors.Wrap(err, "get header block")
+		return nil, fmt.Errorf("get header block: %w", err)
 	}
 
 	return header.Number, nil

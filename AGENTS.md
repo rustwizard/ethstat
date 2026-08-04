@@ -23,12 +23,11 @@ git worktree remove ../ethstat-xxx
 ## Build
 
 ```bash
-make build   # runs `packr2 build` — packr2 embeds migration SQL, then compiles
+make build   # runs `go build`
 make test    # runs `go test ./...`
 ```
 
-- **`packr2` must be installed** (`go get github.com/gobuffalo/packr/v2/packr2`). Without it, migrations won't be embedded and the binary won't find them at runtime.
-- The generated files (`packrd/packed-packr.go`, `cmd/cmd-packr.go`) are checked in. If you change migrations under `scripts/migrations/`, regenerate them.
+No code generation. Migrations are embedded via `go:embed` at compile time.
 
 ## Lint
 
@@ -51,11 +50,11 @@ Run the full suite only when those are available. Apply migrations first with `g
 | Command | Description |
 |---|---|
 | `go run . server` | Start HTTP server on `:9000` |
-| `go run . migrate up` | Apply SQL migrations |
-| `go run . migrate down` | Roll back SQL migrations |
+| `go run . migrate up` | Apply SQL migrations via tern |
+| `go run . migrate down` | Roll back SQL migrations via tern |
 
 - The `server` command is a **stub** — it returns `"Hello, World!"` and does not wire up the ETH stat service. The real pipeline lives in `internal/service/` and is exercised only by the integration test.
-- Migrations are loaded via packr from `scripts/migrations/`, not from the filesystem at runtime.
+- Migrations use `tern` library (pgx-native) and are embedded via `//go:embed`.
 
 ## Config
 
@@ -76,11 +75,12 @@ Environment variable equivalents: `PG_HOST`, `PG_PORT`, `PG_USER`, etc.
 
 ## Architecture
 
-Single-module repo (`github.com/rustwizard/ethstat`, Go 1.14).
+Single-module repo (`github.com/rustwizard/ethstat`, Go 1.26).
 
 | Package | Role |
 |---|---|
 | `cmd/` | Cobra CLI commands (server, migrate) |
+| `internal/pg/` | Postgres connection pool helper |
 | `internal/eth/` | Ethereum RPC client — fetch and parse blocks |
 | `internal/repository/` | Postgres layer (pgx) — insert blocks and transactions |
 | `internal/service/` | Orchestrates fetch → parse → save pipeline |

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rustwizard/cleargo/db/pg"
 	"github.com/rustwizard/ethstat/internal/eth"
+	"github.com/rustwizard/ethstat/internal/pg"
 	"github.com/rustwizard/ethstat/internal/repository"
 	"github.com/rustwizard/ethstat/internal/service"
 	"github.com/stretchr/testify/require"
@@ -22,15 +22,14 @@ func TestRun(t *testing.T) {
 	err := ethws.Dial()
 	require.NoError(t, err)
 
-	db := pg.NewDB()
-	err = db.Connect(&pg.Config{
-		Host:         "127.0.0.1",
-		Port:         5432,
-		User:         "postgres",
-		Password:     "postgres",
-		DatabaseName: "ethstat",
-		SSL:          "disable",
-		MaxPoolSize:  1000,
+	db, err := pg.Connect(pg.Config{
+		Host:     "127.0.0.1",
+		Port:     5432,
+		User:     "postgres",
+		Password: "postgres",
+		Name:     "ethstat",
+		SSL:      "disable",
+		PoolSize: 1000,
 	})
 	require.NoError(t, err)
 

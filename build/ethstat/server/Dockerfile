@@ -1,16 +1,11 @@
-FROM golang:1.15-alpine as builder
-RUN apk add --update git alpine-sdk
-
-ENV GO111MODULE=on
+FROM golang:1.26-alpine as builder
+RUN apk add --update git
 
 WORKDIR /app
 
-COPY ../../.. .
+COPY . .
 
-RUN go get -u github.com/gobuffalo/packr/v2/packr2 && go mod download && packr2
-
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build
-
+RUN go mod download && go build
 
 FROM alpine
 RUN apk add --update --no-cache ca-certificates openssl postgresql-client
