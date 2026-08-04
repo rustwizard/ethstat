@@ -5,7 +5,8 @@ CREATE TABLE eth_txs (
     from_addr text,
     to_addr text,
     value numeric(78,0),
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    UNIQUE (block_num, tx_id)
 );
 
 CREATE INDEX eth_txs_block_num_tx_id_from_addr_index

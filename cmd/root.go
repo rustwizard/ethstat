@@ -36,7 +36,6 @@ func init() {
 	cobra.OnInitialize(initConfig)
 
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.ethstat.yaml)")
-	rootCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 }
 
 func initConfig() {
@@ -57,11 +56,13 @@ func initConfig() {
 	viper.AutomaticEnv()
 
 	if err := viper.ReadInConfig(); err == nil {
-		log.Info().Interface("config", Conf).Msg("using config file")
+		log.Info().Str("file", viper.ConfigFileUsed()).Msg("using config file")
 	}
 
 	if err := viper.Unmarshal(&Conf); err != nil {
 		fmt.Println(err)
 		os.Exit(1)
 	}
+
+	log.Info().Interface("config", Conf).Msg("config loaded")
 }
