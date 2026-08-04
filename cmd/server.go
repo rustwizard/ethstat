@@ -1,16 +1,11 @@
 package cmd
 
 import (
-	"context"
-	"errors"
 	"net/http"
-	"os"
-	"os/signal"
-	"time"
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
-	"github.com/rs/zerolog/log"
+
 	"github.com/spf13/cobra"
 )
 
@@ -24,21 +19,7 @@ var serverCmd = &cobra.Command{
 
 		e.GET("/", hello)
 
-		go func() {
-			if err := e.Start(":9000"); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				log.Fatal().Err(err).Msg("start server")
-			}
-		}()
-
-		quit := make(chan os.Signal, 1)
-		signal.Notify(quit, os.Interrupt)
-		<-quit
-
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := e.Shutdown(ctx); err != nil {
-			log.Fatal().Err(err).Msg("shutdown server")
-		}
+		e.Logger.Fatal(e.Start(":9000"))
 	},
 }
 

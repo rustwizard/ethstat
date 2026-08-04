@@ -3,7 +3,6 @@ package pg
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"os"
 
 	"github.com/jackc/pgx/v5"
@@ -24,18 +23,11 @@ type Config struct {
 func Connect(cfg *Config) (*pgxpool.Pool, error) {
 	logger := zerolog.New(os.Stdout).With().Str("pkg", "pg").Logger()
 
-	u := &url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(cfg.User, cfg.Password),
-		Host:   fmt.Sprintf("%s:%d", cfg.Host, cfg.Port),
-		Path:   cfg.Name,
-		RawQuery: url.Values{
-			"sslmode":        []string{cfg.SSL},
-			"pool_max_conns": []string{fmt.Sprintf("%d", cfg.PoolSize)},
-		}.Encode(),
-	}
+	args := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s&pool_max_conns=%d",
+		cfg.User, cfg.Password, cfg.Host, cfg.Port, cfg.Name, cfg.SSL, cfg.PoolSize,
+	)
 
-	poolConfig, err := pgxpool.ParseConfig(u.String())
+	poolConfig, err := pgxpool.ParseConfig(args)
 	if err != nil {
 		logger.Error().Err(err).Msg("parse config")
 		return nil, err

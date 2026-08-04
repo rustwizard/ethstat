@@ -9,41 +9,33 @@ func (c *Client) ParseBlocks(in <-chan *types.Block) <-chan Block {
 	go func() {
 		defer close(out)
 		for block := range in {
-			ethBlock := Block{BlockNum: block.Number().Int64()}
-			ethBlock.Txs = c.extractTxs(ethBlock.BlockNum, block.Transactions())
+			ethBlock := Block{
+				BlockNum: block.Number().Int64(),
+			}
+
+			for _, tx := range block.Transactions() {
+				if tx.Value().Int64() > 0 {
+					from, err := types.Sender(c.EIPSigner, tx)
+					if err != nil {
+						c.errCh <- err
+						continue
+					}
+
+					ethBlock.Txs = append(ethBlock.Txs, Tx{
+						BlockNum: block.Number().Int64(),
+						ID:       tx.Hash().String(),
+						From:     from.String(),
+						To:       tx.To().String(),
+						Value:    tx.Value(),
+					})
+				}
+			}
+
 			if len(ethBlock.Txs) > 0 {
 				out <- ethBlock
 			}
 		}
 	}()
-	return out
-}
 
-func (c *Client) extractTxs(blockNum int64, txs types.Transactions) []Tx {
-	var result []Tx
-	for _, tx := range txs {
-		if tx.Value().Sign() <= 0 {
-			continue
-		}
-		from, err := types.Sender(c.EIPSigner, tx)
-		if err != nil {
-			select {
-			case c.errCh <- err:
-			default:
-			}
-			continue
-		}
-		to := tx.To()
-		if to == nil {
-			continue
-		}
-		result = append(result, Tx{
-			BlockNum: blockNum,
-			ID:       tx.Hash().String(),
-			From:     from.String(),
-			To:       to.String(),
-			Value:    tx.Value(),
-		})
-	}
-	return result
+	return out
 }
