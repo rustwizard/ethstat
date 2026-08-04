@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"sync"
 
 	"github.com/rs/zerolog/log"
 	"github.com/rustwizard/ethstat/internal/eth"
@@ -40,34 +41,76 @@ func (e *ETHStat) Run(ctx context.Context) <-chan error {
 }
 
 func (e *ETHStat) saveToDB(ctx context.Context, in <-chan eth.Block) <-chan error {
-	errCh := make(chan error)
-	txCh := make(chan []eth.Tx)
-	go func() {
-		defer close(errCh)
-		for {
-			for block := range in {
-				log.Info().Str("pkg", "ethstat").Interface("block", block).Msg("save block")
-				errCh <- e.ethBlockRepo.Put(ctx, repository.EthBlockItem{
-					BlockNum: block.BlockNum,
-					Txs:      block.TxList(),
-				})
-				txCh <- block.Txs
-			}
-		}
-	}()
+	const bufSize = 64
+	errCh := make(chan error, bufSize)
+	txCh := make(chan []eth.Tx, bufSize)
+	var wg sync.WaitGroup
+
+	wg.Add(2)
+	go e.saveBlocks(ctx, errCh, txCh, in, &wg)
+	go e.saveTxs(ctx, errCh, txCh, &wg)
 
 	go func() {
-		defer close(txCh)
-		for {
-			for txs := range txCh {
-				log.Info().Str("pkg", "ethstat").
-					Interface("txs", txs).Msg("save txns")
-				errCh <- e.ethBlockRepo.PutTxs(ctx, e.marshalTxs(txs))
-			}
-		}
+		wg.Wait()
+		close(errCh)
 	}()
 
 	return errCh
+}
+
+func (e *ETHStat) saveBlocks(
+	ctx context.Context,
+	errCh chan<- error,
+	txCh chan<- []eth.Tx,
+	in <-chan eth.Block,
+	wg *sync.WaitGroup,
+) {
+	defer wg.Done()
+	defer close(txCh)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case block, ok := <-in:
+			if !ok {
+				return
+			}
+			log.Info().Str("pkg", "ethstat").Interface("block", block).Msg("save block")
+			if err := e.ethBlockRepo.Put(ctx, repository.EthBlockItem{
+				BlockNum: block.BlockNum,
+				Txs:      block.TxList(),
+			}); err != nil {
+				errCh <- err
+				continue
+			}
+			txCh <- block.Txs
+		}
+	}
+}
+
+func (e *ETHStat) saveTxs(
+	ctx context.Context,
+	errCh chan<- error,
+	txCh <-chan []eth.Tx,
+	wg *sync.WaitGroup,
+) {
+	defer wg.Done()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case txs, ok := <-txCh:
+			if !ok {
+				return
+			}
+			log.Info().Str("pkg", "ethstat").Interface("txs", txs).Msg("save txns")
+			if err := e.ethBlockRepo.PutTxs(ctx, e.marshalTxs(txs)); err != nil {
+				errCh <- err
+			}
+		}
+	}
 }
 
 func (e *ETHStat) marshalTxs(txs []eth.Tx) []repository.TxItem {
