@@ -3,6 +3,8 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/tern/v2/migrate"
@@ -16,21 +18,32 @@ var migrateCmd = &cobra.Command{
 }
 
 func newMigrator() (*migrate.Migrator, error) {
-	connStr := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s",
-		Conf.PG.User, Conf.PG.Password, Conf.PG.Host, Conf.PG.Port, Conf.PG.Name, Conf.PG.SSL,
-	)
+	u := &url.URL{
+		Scheme: "postgres",
+		User:   url.UserPassword(Conf.PG.User, Conf.PG.Password),
+		Host:   fmt.Sprintf("%s:%d", Conf.PG.Host, Conf.PG.Port),
+		Path:   Conf.PG.Name,
+		RawQuery: url.Values{
+			"sslmode": []string{Conf.PG.SSL},
+		}.Encode(),
+	}
 
-	conn, err := pgx.Connect(context.Background(), connStr)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	conn, err := pgx.Connect(ctx, u.String())
 	if err != nil {
 		return nil, fmt.Errorf("connect to postgres: %w", err)
 	}
 
-	m, err := migrate.NewMigrator(context.Background(), conn, "schema_version")
+	m, err := migrate.NewMigrator(ctx, conn, "schema_version")
 	if err != nil {
+		_ = conn.Close(ctx)
 		return nil, fmt.Errorf("create migrator: %w", err)
 	}
 
 	if err := m.LoadMigrations(scripts.Migrations); err != nil {
+		_ = conn.Close(ctx)
 		return nil, fmt.Errorf("load migrations: %w", err)
 	}
 
