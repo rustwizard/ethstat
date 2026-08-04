@@ -90,9 +90,9 @@ Tests live in `*_test/` subdirectories (e.g. `internal/eth/eth_test/`) using `pa
 ## Docker
 
 ```bash
-./build-push-start.sh   # build images, push, then docker-compose up
+make docker-build   # build both images
+make docker-push    # login and push images
+make docker-up      # docker compose up
 ```
 
 Two images: `rustwizard/ethstat-server` and `rustwizard/postgres:13`. The entrypoint runs `migrate up` before starting the server.
-
-**Port mismatch:** docker-compose maps `8080:8080`, but the server listens on `:9000`. If you fix `cmd/server.go`, update the compose file to match.
