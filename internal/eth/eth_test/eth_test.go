@@ -3,69 +3,69 @@ package eth_test
 import (
 	"math/big"
 	"testing"
-	"time"
 
-	"github.com/rustwizard/ethstat/internal/eth"
+	"github.com/rustwizard/ethstat/internal/testutil"
 	"github.com/stretchr/testify/require"
 )
 
-func TestDial(t *testing.T) {
-	ethc := eth.NewClient(eth.Config{
-		URL:        "https://ropsten.infura.io/v3/940d66278ca849f690d6c95a4551c0de",
-		RequestTTL: 5 * time.Second,
-	})
-	err := ethc.Dial()
-	require.NoError(t, err)
-
-	ethws := eth.NewClient(eth.Config{
-		URL:        "wss://ropsten.infura.io/ws/v3/940d66278ca849f690d6c95a4551c0de",
-		RequestTTL: 5 * time.Second,
-	})
-	err = ethws.Dial()
-	require.NoError(t, err)
-}
-
 func TestBlockByNumber(t *testing.T) {
-	ethws := eth.NewClient(eth.Config{
-		URL:        "wss://ropsten.infura.io/ws/v3/940d66278ca849f690d6c95a4551c0de",
-		RequestTTL: 5 * time.Second,
-	})
-	err := ethws.Dial()
-	require.NoError(t, err)
+	client := testutil.SetupSimulatedBackend(t, 5)
 
-	block, err := ethws.BlockByNumber(big.NewInt(1000))
+	block, err := client.BlockByNumber(big.NewInt(3))
 	require.NoError(t, err)
-	require.Equal(t, int64(1000), block.Number().Int64())
+	require.NotNil(t, block)
+	require.NotEmpty(t, block.Transactions())
 }
 
 func TestHeaderBlockNum(t *testing.T) {
-	ethws := eth.NewClient(eth.Config{
-		URL:        "wss://ropsten.infura.io/ws/v3/940d66278ca849f690d6c95a4551c0de",
-		RequestTTL: 5 * time.Second,
-	})
-	err := ethws.Dial()
-	require.NoError(t, err)
+	client := testutil.SetupSimulatedBackend(t, 3)
 
-	headerNum, err := ethws.HeaderBlockNum()
+	num, err := client.HeaderBlockNum()
 	require.NoError(t, err)
-	require.NotNil(t, headerNum)
-	t.Log("header_block_num", headerNum.Int64())
+	require.NotNil(t, num)
+	require.True(t, num.Int64() >= 3)
 }
 
 func TestFetchBlocks(t *testing.T) {
-	ethws := eth.NewClient(eth.Config{
-		URL:        "wss://ropsten.infura.io/ws/v3/940d66278ca849f690d6c95a4551c0de",
-		RequestTTL: 5 * time.Second,
-	})
-	err := ethws.Dial()
-	require.NoError(t, err)
+	client := testutil.SetupSimulatedBackend(t, 5)
 
-	i := 1
-	for block := range ethws.FetchBlocks() {
-		t.Log("block", block.Number())
-		if i >= 2 { // get only 2 blocks and stop
+	ch := client.FetchBlocks()
+
+	var blocks []int64
+	for block := range ch {
+		blocks = append(blocks, block.Number().Int64())
+		if len(blocks) >= 3 {
 			break
 		}
-		i++
 	}
+
+	require.Len(t, blocks, 3)
+	for i := 1; i < len(blocks); i++ {
+		require.Equal(t, blocks[i-1]+1, blocks[i])
+	}
+}
+
+func TestParseBlocks(t *testing.T) {
+	client := testutil.SetupSimulatedBackend(t, 3)
+
+	rawBlocks := client.FetchBlocks()
+	parsed := client.ParseBlocks(rawBlocks)
+
+	var results int
+	for block := range parsed {
+		require.NotNil(t, block)
+		require.NotEmpty(t, block.Txs)
+		require.NotNil(t, block.TxList())
+		for _, tx := range block.Txs {
+			require.NotEmpty(t, tx.ID)
+			require.NotEmpty(t, tx.From)
+			require.NotEmpty(t, tx.To)
+			require.True(t, tx.Value.Sign() > 0)
+		}
+		results++
+		if results >= 2 {
+			break
+		}
+	}
+	require.GreaterOrEqual(t, results, 1)
 }

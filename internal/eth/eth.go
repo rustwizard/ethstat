@@ -20,10 +20,16 @@ type Config struct {
 	FromBlock  *big.Int      `mapstructure:"ETH_FROM_BLOCK" valid:"-"`
 }
 
+type BlockReader interface {
+	BlockByNumber(ctx context.Context, number *big.Int) (*types.Block, error)
+	HeaderByNumber(ctx context.Context, number *big.Int) (*types.Header, error)
+	ChainID(ctx context.Context) (*big.Int, error)
+}
+
 type Client struct {
 	conf      Config
-	cl        *ethclient.Client
-	chainID   *big.Int
+	reader    BlockReader
+	closeFn   func()
 	EIPSigner types.Signer
 	errCh     chan error
 	done      chan struct{}
@@ -45,29 +51,35 @@ func (c Config) Validate() error {
 	if err != nil {
 		return fmt.Errorf("validate ethereum client config: %w", err)
 	}
-
 	return nil
 }
 
 func (c *Client) Dial() error {
+	if c.reader != nil {
+		return nil
+	}
+
 	if err := c.conf.Validate(); err != nil {
 		return fmt.Errorf("eth client: dial: %w", err)
 	}
 
-	cl, err := ethclient.Dial(c.conf.URL)
-	if err != nil {
-		return fmt.Errorf("eth client: dial: %w", err)
-	}
-
-	c.cl = cl
-
 	ctx, cancel := context.WithTimeout(context.Background(), c.conf.RequestTTL)
 	defer cancel()
 
-	c.chainID, err = cl.NetworkID(ctx)
+	cl, err := ethclient.DialContext(ctx, c.conf.URL)
 	if err != nil {
 		return fmt.Errorf("eth client: dial: %w", err)
 	}
+
+	chainID, err := cl.ChainID(ctx)
+	if err != nil {
+		cl.Close()
+		return fmt.Errorf("eth client: dial: %w", err)
+	}
+
+	c.reader = cl
+	c.closeFn = cl.Close
+	c.EIPSigner = types.LatestSignerForChainID(chainID)
 
 	if c.conf.FromBlock == nil {
 		headerNum, err := c.HeaderBlockNum()
@@ -77,11 +89,14 @@ func (c *Client) Dial() error {
 		c.conf.FromBlock = headerNum
 	}
 
-	c.EIPSigner = types.LatestSignerForChainID(c.chainID)
-
 	go c.drainErrors()
-
 	return nil
+}
+
+func (c *Client) SetReader(reader BlockReader, closeFn func()) {
+	c.reader = reader
+	c.closeFn = closeFn
+	go c.drainErrors()
 }
 
 func (c *Client) drainErrors() {
@@ -98,8 +113,8 @@ func (c *Client) drainErrors() {
 
 func (c *Client) Close() {
 	close(c.done)
-	if c.cl != nil {
-		c.cl.Close()
+	if c.closeFn != nil {
+		c.closeFn()
 	}
 }
 

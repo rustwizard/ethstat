@@ -58,7 +58,7 @@ func (c *Client) BlockByNumber(blockNum *big.Int) (*types.Block, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), c.conf.RequestTTL)
 	defer cancel()
 
-	block, err := c.cl.BlockByNumber(ctx, blockNum)
+	block, err := c.reader.BlockByNumber(ctx, blockNum)
 	if err != nil {
 		return nil, fmt.Errorf("fetch block: get block by number: %w", err)
 	}
@@ -69,7 +69,7 @@ func (c *Client) BlockByNumber(blockNum *big.Int) (*types.Block, error) {
 func (c *Client) HeaderBlockNum() (*big.Int, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), c.conf.RequestTTL)
 	defer cancel()
-	header, err := c.cl.HeaderByNumber(ctx, nil)
+	header, err := c.reader.HeaderByNumber(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("get header block: %w", err)
 	}
