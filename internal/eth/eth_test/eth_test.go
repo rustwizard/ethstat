@@ -1,6 +1,7 @@
 package eth_test
 
 import (
+	"context"
 	"math/big"
 	"testing"
 
@@ -29,7 +30,10 @@ func TestHeaderBlockNum(t *testing.T) {
 func TestFetchBlocks(t *testing.T) {
 	client := testutil.SetupSimulatedBackend(t, 5)
 
-	ch := client.FetchBlocks()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	ch := client.FetchBlocks(ctx)
 
 	var blocks []int64
 	for block := range ch {
@@ -48,7 +52,10 @@ func TestFetchBlocks(t *testing.T) {
 func TestParseBlocks(t *testing.T) {
 	client := testutil.SetupSimulatedBackend(t, 3)
 
-	rawBlocks := client.FetchBlocks()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	rawBlocks := client.FetchBlocks(ctx)
 	parsed := client.ParseBlocks(rawBlocks)
 
 	var results int
