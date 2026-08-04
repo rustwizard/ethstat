@@ -22,7 +22,7 @@ func TestRun(t *testing.T) {
 	err := ethws.Dial()
 	require.NoError(t, err)
 
-	db, err := pg.Connect(pg.Config{
+	db, err := pg.Connect(&pg.Config{
 		Host:     "127.0.0.1",
 		Port:     5432,
 		User:     "postgres",

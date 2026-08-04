@@ -20,7 +20,7 @@ type Config struct {
 	PoolSize int    `mapstructure:"POOL_SIZE"`
 }
 
-func Connect(cfg Config) (*pgxpool.Pool, error) {
+func Connect(cfg *Config) (*pgxpool.Pool, error) {
 	logger := zerolog.New(os.Stdout).With().Str("pkg", "pg").Logger()
 
 	args := fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=%s&pool_max_conns=%d",
