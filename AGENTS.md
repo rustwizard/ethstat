@@ -1,24 +1,18 @@
 # AGENTS.md
 
-## Workflow: крупные изменения через git worktree
+## Workflow: крупные изменения через git checkout -b
 
-Нетривиальные рефакторинги и фичи делаются в отдельных worktree, не в master:
+Нетривиальные рефакторинги и фичи делаются в отдельных ветках, не в master:
 
 ```bash
-# создать worktree на ветке
-git worktree add -b feature/xxx ../ethstat-xxx master
+# создать ветку от master
+git checkout -b feature/xxx master
 
-# работаем там
-cd ../ethstat-xxx
 # ... правки, коммиты ...
 
-# после проверки — мёржим в master
-git checkout master
-git merge --no-ff feature/xxx
-git worktree remove ../ethstat-xxx
 ```
-
-Каждый логический блок изменений — свой worktree. Проверка (`go build`, `golangci-lint`) перед мёржем обязательна.
+После проверки предлагаем закоммитить и запушить
+Каждый логический блок изменений — своя ветка. Проверка (`go build`, `golangci-lint`) перед мёржем обязательна.
 
 ## Build
 
