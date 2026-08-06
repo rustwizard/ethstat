@@ -1,24 +1,18 @@
 # AGENTS.md
 
-## Workflow: крупные изменения через git worktree
+## Workflow: крупные изменения через git checkout -b
 
-Нетривиальные рефакторинги и фичи делаются в отдельных worktree, не в master:
+Нетривиальные рефакторинги и фичи делаются в отдельных ветках, не в master:
 
 ```bash
-# создать worktree на ветке
-git worktree add -b feature/xxx ../ethstat-xxx master
+# создать ветку от master
+git checkout -b feature/xxx master
 
-# работаем там
-cd ../ethstat-xxx
 # ... правки, коммиты ...
 
-# после проверки — мёржим в master
-git checkout master
-git merge --no-ff feature/xxx
-git worktree remove ../ethstat-xxx
 ```
-
-Каждый логический блок изменений — свой worktree. Проверка (`go build`, `golangci-lint`) перед мёржем обязательна.
+После проверки предлагаем закоммитить и запушить
+Каждый логический блок изменений — своя ветка. Проверка (`go build`, `golangci-lint`) перед мёржем обязательна.
 
 ## Build
 
@@ -58,7 +52,8 @@ Run the full suite only when those are available. Apply migrations first with `g
 
 ## Config
 
-Viper loads `$HOME/.ethstat.yaml` first, then binds env vars. The effective config is:
+`internal/config.Load` reads `$HOME/.ethstat.yaml` (or the file passed via `--config`),
+then applies env vars. The effective config is:
 
 ```yaml
 pg:
@@ -69,9 +64,12 @@ pg:
   name: ethstat
   ssl: disable
   pool_size: 100
+eth:
+  url: wss://mainnet.infura.io/ws/v3/<key>
+  from_block: 21000000
 ```
 
-Environment variable equivalents: `PG_HOST`, `PG_PORT`, `PG_USER`, etc.
+Environment variable equivalents: `PG_HOST`, `PG_PORT`, `PG_USER`, etc., `ETH_URL`, `ETH_FROM_BLOCK`.
 
 ## Architecture
 
@@ -80,6 +78,7 @@ Single-module repo (`github.com/rustwizard/ethstat`, Go 1.26).
 | Package | Role |
 |---|---|
 | `cmd/` | Cobra CLI commands (server, migrate) |
+| `internal/config/` | Viper-based config loading (file + env) |
 | `internal/pg/` | Postgres connection pool helper |
 | `internal/eth/` | Ethereum RPC client — fetch and parse blocks |
 | `internal/repository/` | Postgres layer (pgx) — insert blocks and transactions |

@@ -15,9 +15,9 @@ import (
 const defaultRequestTTL = 5 * time.Second
 
 type Config struct {
-	URL        string        `mapstructure:"ETH_URL" valid:"url,required"`
+	URL        string        `mapstructure:"URL" valid:"url,required"`
 	RequestTTL time.Duration `valid:"-"`
-	FromBlock  *big.Int      `mapstructure:"ETH_FROM_BLOCK" valid:"-"`
+	FromBlock  *big.Int      `mapstructure:"FROM_BLOCK" valid:"-"`
 }
 
 type BlockReader interface {
